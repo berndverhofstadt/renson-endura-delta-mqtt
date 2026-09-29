@@ -14,6 +14,8 @@ from app.config import (
     CIRCUIT_BREAKER_FAILURE_THRESHOLD,
     COOLDOWN_SECONDS,
     MAX_BACKOFF_INTERVAL_SECONDS,
+    MQTT_CONNECT_MAX_ATTEMPTS,
+    MQTT_CONNECT_RETRY_INTERVAL_SECONDS,
     load_config,
 )
 from app.discovery import build_announcer
@@ -56,6 +58,32 @@ def interruptible_sleep(seconds):
     """Sleep, but wake immediately if a shutdown signal arrives."""
     if seconds > 0:
         SHUTDOWN.wait(seconds)
+
+
+def connect_with_retry(bridge, logger, max_attempts=MQTT_CONNECT_MAX_ATTEMPTS,
+                        retry_interval_seconds=MQTT_CONNECT_RETRY_INTERVAL_SECONDS):
+    """Connect, retrying a bounded number of times instead of raising immediately.
+
+    Some deployments (e.g. a plain Unraid container) have no restart-on-crash
+    policy, so a broker that is merely late to start - started in the same
+    compose/orchestrator cycle as the bridge itself - would otherwise take the
+    bridge down permanently rather than for a few seconds. A persistent outage
+    still surfaces as a raised exception once attempts run out, so it doesn't
+    fail silently.
+    """
+    for attempt in range(1, max_attempts + 1):
+        if SHUTDOWN.is_set():
+            return False
+        try:
+            bridge.connect()
+            return True
+        except Exception as exc:
+            if attempt == max_attempts:
+                raise
+            logger.warning("mqtt_connect_failed attempt=%s/%s retry_in=%ss err=%s",
+                            attempt, max_attempts, retry_interval_seconds, exc)
+            interruptible_sleep(retry_interval_seconds)
+    return False
 
 
 def publish_status_quietly(bridge, topic, value, logger):
@@ -159,10 +187,16 @@ def main():
     health_server = health_monitor.start_http_server("0.0.0.0", config["healthcheck_port"])
 
     try:
-        bridge.connect()
+        connected = connect_with_retry(bridge, logger)
     except Exception as exc:
         logger.exception("mqtt_connect_failed err=%s", exc)
         raise
+
+    if not connected:
+        logger.info("shutdown_before_mqtt_connected")
+        health_server.shutdown()
+        health_server.server_close()
+        return
 
     if config["controls_enabled"]:
         bridge.subscribe(command_wildcard(base_topic))

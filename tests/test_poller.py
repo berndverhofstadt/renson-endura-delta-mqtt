@@ -103,3 +103,70 @@ def test_signal_handler_sets_the_shutdown_flag(monkeypatch):
     assert not poller.SHUTDOWN.is_set()
     os.kill(os.getpid(), _signal.SIGTERM)
     assert poller.SHUTDOWN.wait(2)
+
+
+class FlakyBridge:
+    """connect() fails a fixed number of times before succeeding.
+
+    Stands in for a broker that is merely slow to start (e.g. it's brought up
+    in the same compose/orchestrator cycle as the bridge itself).
+    """
+
+    def __init__(self, failures_before_success):
+        self.failures_before_success = failures_before_success
+        self.attempts = 0
+
+    def connect(self):
+        self.attempts += 1
+        if self.attempts <= self.failures_before_success:
+            raise RuntimeError("MQTT broker refused the connection")
+
+
+class AlwaysFailingBridge:
+    def __init__(self):
+        self.attempts = 0
+
+    def connect(self):
+        self.attempts += 1
+        raise RuntimeError("MQTT broker refused the connection")
+
+
+def test_connect_with_retry_survives_a_broker_that_is_briefly_unreachable(monkeypatch):
+    from app import poller
+
+    monkeypatch.setattr(poller, "SHUTDOWN", threading.Event())
+    monkeypatch.setattr(poller, "interruptible_sleep", lambda seconds: None)
+
+    bridge = FlakyBridge(failures_before_success=3)
+    assert poller.connect_with_retry(bridge, LOGGER) is True
+    assert bridge.attempts == 4
+
+
+def test_connect_with_retry_gives_up_cleanly_on_shutdown(monkeypatch):
+    from app import poller
+
+    monkeypatch.setattr(poller, "SHUTDOWN", threading.Event())
+
+    def sleep_then_shutdown(seconds):
+        poller.SHUTDOWN.set()
+
+    monkeypatch.setattr(poller, "interruptible_sleep", sleep_then_shutdown)
+
+    bridge = AlwaysFailingBridge()
+    assert poller.connect_with_retry(bridge, LOGGER) is False
+    assert bridge.attempts == 1
+
+
+def test_connect_with_retry_raises_once_attempts_run_out(monkeypatch):
+    from app import poller
+
+    monkeypatch.setattr(poller, "SHUTDOWN", threading.Event())
+    monkeypatch.setattr(poller, "interruptible_sleep", lambda seconds: None)
+
+    bridge = AlwaysFailingBridge()
+    try:
+        poller.connect_with_retry(bridge, LOGGER, max_attempts=3, retry_interval_seconds=10)
+        assert False, "expected connect_with_retry to raise"
+    except RuntimeError:
+        pass
+    assert bridge.attempts == 3
