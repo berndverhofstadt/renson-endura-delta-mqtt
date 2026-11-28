@@ -45,7 +45,8 @@ filter preset, and a filter-reset button.
 `/health` endpoint for Docker.
 
 There is no history: the unit stores no queryable statistics, so use openHAB
-persistence (or HA recorder) as the historian.
+persistence (or HA recorder) as the historian, or copy the topics into a time-series
+database (see [History in InfluxDB](#history-in-influxdb)).
 
 ## Quick start
 
@@ -145,6 +146,32 @@ mosquitto_pub -t home/ventilation/renson/set/filter_reset     -m PRESS
 
 Note `manual_level` `Off` means *no manual override* — back to automatic. It does
 not turn the fans off.
+
+## History in InfluxDB
+
+Every reading is retained and republished each poll, so a plain MQTT consumer is
+enough to keep long-term history next to (or instead of) openHAB persistence. With
+Telegraf, subscribe to `<base>/+/+`, take the slug as the field name and keep only
+what can be drawn:
+
+```toml
+[[inputs.mqtt_consumer]]
+  servers = ["tcp://mqtt:1883"]
+  topics = ["home/ventilation/renson/+/+"]
+  data_format = "value"
+  data_type = "string"
+  name_override = "renson"
+  [[inputs.mqtt_consumer.topic_parsing]]
+    topic = "home/ventilation/renson/+/+"
+    tags = "_/_/_/category/field"
+```
+
+Then a processor (Starlark) that drops `category == "set"` (commands), turns numbers
+into floats, `ON`/`OFF` into 1/0 and the levels (`Off`, `Level1`..`Level4`,
+`Breeze`) into 0..5, and drops the rest (text, times, the JSON error list). Note
+that `current_level` is a composite such as `Auto Level3` or `Manual Level2`: take
+the level from the last word. A complete configuration with that processor, tested
+against a live unit, is in [docs/telegraf-influxdb.conf](docs/telegraf-influxdb.conf).
 
 ## Configuration
 
