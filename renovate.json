@@ -1,0 +1,45 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Base-image, dependency and Actions bumps. The homelab pins this image by digest (unraid-docker-homelab-setup ADR 0012): a merged bump republishes the image, which gives the homelab a new digest to pick up.",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests"
+  ],
+  "timezone": "Europe/Brussels",
+  "labels": [
+    "renovate"
+  ],
+  "platformAutomerge": false,
+  "automergeType": "pr",
+  "automergeSchedule": [
+    "after 8am and before 8pm"
+  ],
+  "packageRules": [
+    {
+      "description": "requirements.txt holds ranges. Renovate turns them into exact versions (one pin PR to review) and bumps those, so a library fix arrives as a PR instead of depending on what a rebuild happens to resolve.",
+      "matchManagers": [
+        "pip_requirements"
+      ],
+      "rangeStrategy": "pin"
+    },
+    {
+      "description": "Automerge minor, patch and digest updates once CI (tests, image build, smoke test) is green. Never a major; pin PRs stay manual.",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "A new Python minor (3.12 -> 3.13) can break dependencies, in the image and in CI alike, so it waits for review; patch-level rebuilds still automerge.",
+      "matchPackageNames": [
+        "python"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "automerge": false
+    }
+  ]
+}
