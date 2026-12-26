@@ -183,6 +183,7 @@ Everything is environment variables; see [.env.example](.env.example).
 | `POLL_INTERVAL_SECONDS` | `15` | Floor of 5 |
 | `MQTT_BASE_TOPIC` | `home/ventilation/renson` | |
 | `CONTROLS_ENABLED` | `true` | `false` for a read-only bridge |
+| `CONTROLS_ALLOWLIST` | *(unset)* | Only these controls, comma-separated command slugs, e.g. `breeze_level,breeze_temperature`; the rest stays read-only. `filter_reset` counts as one. An unknown name stops the bridge at startup |
 | `EXPOSE_INSTALLER_SETTINGS` | `false` | See below |
 | `MQTT_DISCOVERY_ENABLED` | `false` | Home Assistant discovery, consumed by openHAB |
 | `FIRE_ALARM_TOPIC` | *(unset)* | Monitoring only, see below |

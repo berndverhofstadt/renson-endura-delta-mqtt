@@ -23,7 +23,7 @@ The discovery prefix is a second topic tree, so a broker ACL needs both:
 import json
 
 from app.topics import FILTER_RESET, command_topic, state_topic
-from shared.fields import controllable, FIELDS
+from shared.fields import controllable, FIELDS, narrow
 
 # unit -> (HA device_class, HA unit_of_measurement)
 SENSOR_UNITS = {
@@ -63,7 +63,8 @@ class DiscoveryAnnouncer:
         # that silently do nothing is worse than not advertising them.
         self.controls_enabled = config.get("controls_enabled", True)
         self.controllable_slugs = (
-            {f.slug for f in controllable(config["expose_installer_settings"])}
+            narrow([*(f.slug for f in controllable(config["expose_installer_settings"])),
+                    FILTER_RESET], config.get("controls_allowlist"))
             if self.controls_enabled else set()
         )
 
@@ -116,7 +117,7 @@ class DiscoveryAnnouncer:
                 self._retract(other, field.slug)
             self._publish(component, field.slug, payload)
 
-        if self.controls_enabled:
+        if FILTER_RESET in self.controllable_slugs:
             self._publish("button", FILTER_RESET, {
                 "name": "Filter reset",
                 "command_topic": command_topic(self.base_topic, FILTER_RESET),

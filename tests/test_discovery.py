@@ -100,3 +100,12 @@ def test_blocked_fields_are_read_only_sensors():
     payload = json.loads(
         published["homeassistant/sensor/renson_endura_delta/total_nominal_airflow/config"])
     assert "command_topic" not in payload
+
+
+def test_allowlist_announces_only_those_as_controls():
+    published = announce(controls_allowlist={"breeze_level"})
+    prefix = "homeassistant/{}/renson_endura_delta/{}/config"
+    assert published[prefix.format("select", "breeze_level")]
+    assert published[prefix.format("sensor", "filter_remaining")]
+    assert published[prefix.format("number", "filter_remaining")] == ""
+    assert published[prefix.format("button", "filter_reset")] == ""
