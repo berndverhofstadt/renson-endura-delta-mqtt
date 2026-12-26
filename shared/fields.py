@@ -318,3 +318,18 @@ def controllable(expose_installer=False):
     """Fields this bridge will accept writes for, given the installer setting."""
     allowed = {"operational"} | ({"installer"} if expose_installer else set())
     return [f for f in FIELDS if f.control in allowed and f.name not in DANGEROUS]
+
+
+def narrow(slugs, allowlist):
+    """The command slugs left by an allowlist; an empty allowlist leaves them all.
+
+    An entry that is not a command is an error: a typo would otherwise look like a
+    control that silently does nothing.
+    """
+    slugs = set(slugs)
+    if not allowlist:
+        return slugs
+    unknown = set(allowlist) - slugs
+    if unknown:
+        raise ValueError(f"CONTROLS_ALLOWLIST has no such control: {', '.join(sorted(unknown))}")
+    return set(allowlist)

@@ -177,6 +177,7 @@ def main():
         base_topic,
         expose_installer=config["expose_installer_settings"],
         enabled=config["controls_enabled"],
+        allowlist=config["controls_allowlist"],
     )
     fire = FireMonitor(
         base_topic,

@@ -35,6 +35,11 @@ def env_bool(name, default):
     return value.lower() in TRUTHY
 
 
+def env_set(name):
+    """A comma-separated list as a set; empty when unset."""
+    return {part.strip() for part in os.getenv(name, "").split(",") if part.strip()}
+
+
 def _load_local_dotenv():
     env_path = Path(__file__).resolve().parent.parent / ".env"
     if not env_path.exists():
@@ -97,6 +102,8 @@ def load_config():
         # region) stay hidden unless this is deliberately turned on.
         "expose_installer_settings": env_bool("EXPOSE_INSTALLER_SETTINGS", False),
         "controls_enabled": env_bool("CONTROLS_ENABLED", True),
+        # Narrows the controls to these command slugs. Empty means all of them.
+        "controls_allowlist": env_set("CONTROLS_ALLOWLIST"),
         # Fire alarm monitoring. The bridge never stops the fans itself: the
         # only safe stop is the unit's own input contact. See docs/FIRE_SAFETY.md.
         "fire_alarm_topic": env_str("FIRE_ALARM_TOPIC", ""),

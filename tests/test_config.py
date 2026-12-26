@@ -9,6 +9,7 @@ def clean_env(monkeypatch):
     for name in ("RENSON_HOST", "RENSON_PORT", "RENSON_TIMEOUT_SECONDS", "MQTT_HOST",
                  "MQTT_PORT", "MQTT_TLS", "MQTT_USERNAME", "MQTT_PASSWORD",
                  "MQTT_BASE_TOPIC", "POLL_INTERVAL_SECONDS", "CONTROLS_ENABLED",
+                 "CONTROLS_ALLOWLIST",
                  "EXPOSE_INSTALLER_SETTINGS", "MQTT_DISCOVERY_ENABLED",
                  "FIRE_ALARM_TOPIC", "DEBUG_MODE", "LOG_LEVEL", "HEALTHCHECK_PORT"):
         monkeypatch.delenv(name, raising=False)
@@ -37,6 +38,7 @@ def test_defaults(monkeypatch):
     assert config["mqtt_port"] == 1883
     assert config["mqtt_base_topic"] == "home/ventilation/renson"
     assert config["controls_enabled"] is True
+    assert config["controls_allowlist"] == set()
     assert config["expose_installer_settings"] is False
     assert config["mqtt_discovery_enabled"] is False
 
@@ -64,3 +66,9 @@ def test_non_integer_env_is_rejected(monkeypatch):
     monkeypatch.setenv("MQTT_PORT", "not-a-port")
     with pytest.raises(ValueError, match="MQTT_PORT"):
         load_config()
+
+
+def test_allowlist_is_a_comma_separated_list(monkeypatch):
+    base_env(monkeypatch)
+    monkeypatch.setenv("CONTROLS_ALLOWLIST", "breeze_level, bypass_temperature,")
+    assert load_config()["controls_allowlist"] == {"breeze_level", "bypass_temperature"}

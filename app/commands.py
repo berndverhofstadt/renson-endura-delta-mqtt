@@ -14,7 +14,7 @@ import logging
 
 from app.topics import FILTER_RESET, slug_from_command_topic
 from app.validation import ValidationError, validate_write
-from shared.fields import BY_SLUG, controllable
+from shared.fields import BY_SLUG, controllable, narrow
 
 LOGGER = logging.getLogger("renson.commands")
 
@@ -22,16 +22,19 @@ PRESS_PAYLOADS = {"1", "on", "true", "press", "reset", "trigger"}
 
 
 class CommandHandler:
-    def __init__(self, client, base_topic, expose_installer=False, enabled=True):
+    def __init__(self, client, base_topic, expose_installer=False, enabled=True,
+                 allowlist=()):
         self.client = client
         self.base_topic = base_topic
         self.enabled = enabled
-        self.fields = {f.slug: f for f in controllable(expose_installer)}
+        fields = {f.slug: f for f in controllable(expose_installer)}
+        self.allowed = narrow([*fields, FILTER_RESET], allowlist)
+        self.fields = {slug: f for slug, f in fields.items() if slug in self.allowed}
 
     @property
     def slugs(self):
         """Command slugs this handler answers to, virtual button included."""
-        return sorted(list(self.fields) + [FILTER_RESET])
+        return sorted(self.allowed)
 
     def handle(self, topic, payload):
         """Apply one inbound message. Returns True when the device was written."""
@@ -41,6 +44,10 @@ class CommandHandler:
 
         if not self.enabled:
             LOGGER.warning("command_ignored_controls_disabled slug=%s", slug)
+            return False
+
+        if slug not in self.allowed and (slug == FILTER_RESET or slug in BY_SLUG):
+            LOGGER.warning("command_not_allowed slug=%s", slug)
             return False
 
         if slug == FILTER_RESET:

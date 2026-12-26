@@ -60,6 +60,7 @@ Usually wanted:
 | `MQTT_BASE_TOPIC` | `home/ventilation/renson` | |
 | `MQTT_DISCOVERY_ENABLED` | `true` | openHAB and Home Assistant both consume these |
 | `CONTROLS_ENABLED` | `true` | `false` for a read-only bridge |
+| `CONTROLS_ALLOWLIST` | *(unset)* | Limit the controls to these command slugs, comma-separated |
 | `POLL_INTERVAL_SECONDS` | `15` | minimum 5 |
 | `TZ` | `Europe/Brussels` | log timestamps only |
 
